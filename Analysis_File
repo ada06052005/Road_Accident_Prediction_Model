@@ -1,0 +1,179 @@
+# Load data
+Road <- read.csv("C:/Users/harsh/OneDrive/Documents/Bsc Statistics College/Sem_6/Road.csv",
+                 header = TRUE, stringsAsFactors = FALSE)
+
+# Show rows before cleaning
+cat("Rows before cleaning:", nrow(Road), "\n")
+
+# Define all patterns considered missing
+missing_patterns <- c("", " ", "  ", "   ", "NA", "NaN", "nan", 
+                      "None", "NONE", ".", "-", "?", "Unknown")
+
+# Convert matching values to NA (all columns)
+Road[] <- lapply(Road, function(x) {
+  x[trimws(x) %in% missing_patterns] <- NA
+  return(x)
+})
+
+# Remove rows with ANY missing values
+Road_clean <- Road[complete.cases(Road), ]
+
+# Show rows after cleaning
+cat("Rows after cleaning:", nrow(Road_clean), "\n")
+
+# Check again if any NA present
+sum(is.na(Road_clean))    # should be 0
+
+# Save cleaned dataset
+write.csv(Road_clean,
+          "C:/Users/harsh/OneDrive/Documents/Bsc Statistics College/Sem_6/Road_clean_complete.csv",
+          row.names = FALSE)
+
+# View cleaned data
+head(Road_clean, 10)
+
+# -----------------------------------------------------------
+# STEP 2 — Prepare Cleaned Data for Chi-Square & Logistic
+
+# Create binary severity variable
+Road_clean$Severity_binary <- ifelse(Road_clean$Accident_severity == "Fatal injury", 1, 0)
+Road_clean$Severity_binary <- as.factor(Road_clean$Severity_binary)
+
+# Identify categorical variables for Chi-square
+categorical_vars <- c(
+  "Driving_experience","Service_year_of_vehicle","Road_surface_conditions",
+  "Light_conditions","Weather_conditions","Age_band_of_driver",
+  "Type_of_vehicle","Lanes_or_Medians","Road_allignment",
+  "Road_surface_type","Casualty_class","Cause_of_accident"
+)
+
+# Convert categorical variables to factor
+for(col in categorical_vars){
+  Road_clean[[col]] <- as.factor(Road_clean[[col]])
+}
+
+# Identify numeric variables for logistic regression
+numeric_vars <- c("Number_of_casualties","Number_of_vehicles_involved")
+
+# Basic check
+str(Road_clean)
+
+# -----------------------------------------------------------
+# STEP 3 — CHI-SQUARE TEST FOR ALL CATEGORICAL FACTORS
+# USING CLEANED DATASET
+
+# Ensure Accident_severity is factor
+Road_clean$Accident_severity <- as.factor(Road_clean$Accident_severity)
+
+# List of categorical variables for Chi-Square
+chi_vars <- c(
+  "Driving_experience","Service_year_of_vehicle","Road_surface_conditions",
+  "Light_conditions","Weather_conditions","Age_band_of_driver",
+  "Type_of_vehicle","Lanes_or_Medians","Road_allignment",
+  "Road_surface_type","Casualty_class","Cause_of_accident"
+)
+
+# Function to run Chi-Square for each variable
+run_chi <- function(var){
+  tbl <- table(Road_clean[[var]], Road_clean$Accident_severity)
+  test <- chisq.test(tbl)
+  
+  data.frame(
+    Variable = var,
+    Chi_Square = round(test$statistic, 3),
+    p_value = round(test$p.value, 10),
+    df = test$parameter
+  )
+}
+
+# Apply to all variables
+chi_results <- do.call(rbind, lapply(chi_vars, run_chi))
+
+# Print results
+print("CHI-SQUARE TEST RESULTS:")
+chi_results
+
+# Sort by p-value (smallest first → most significant)
+chi_results_sorted <- chi_results[order(chi_results$p_value), ]
+print("SORTED BY SIGNIFICANCE:")
+chi_results_sorted
+
+# -----------------------------------------------------------
+# MULTIVARIATE LOGISTIC REGRESSION — THEORETICAL MODEL
+
+# Make sure Severity_binary exists
+Road_clean$Severity_binary <- ifelse(Road_clean$Accident_severity == "Fatal injury", 1, 0)
+Road_clean$Severity_binary <- as.factor(Road_clean$Severity_binary)
+
+# Select predictors based on theory & literature
+predictors <- c(
+  "Light_conditions",
+  "Weather_conditions",
+  "Age_band_of_driver",
+  "Type_of_vehicle",
+  "Number_of_casualties",
+  "Number_of_vehicles_involved"
+)
+
+# Convert categorical to factors
+for(col in predictors){
+  Road_clean[[col]] <- as.factor(Road_clean[[col]])
+}
+
+# Build logistic regression formula
+formula <- as.formula(
+  paste("Severity_binary ~", paste(predictors, collapse = " + "))
+)
+
+# Fit the model
+model_logit <- glm(formula, data = Road_clean, family = binomial)
+
+# Display model summary
+summary(model_logit)
+
+
+----------
+names(Road_clean)
+predictors <- c(
+  "Light_conditions",
+  "Weather_conditions",
+  "Age_band_of_driver",
+  "Type_of_vehicle",
+  "Number_of_casualties",
+  "Number_of_vehicles_involved"
+)
+
+predictors %in% names(Road_clean)
+
+grep("vehicle", names(Road_clean), value = TRUE)
+
+--------------
+  # Ensure binary severity exists
+  Road_clean$Severity_binary <- ifelse(Road_clean$Accident_severity == "Fatal injury", 1, 0)
+Road_clean$Severity_binary <- as.factor(Road_clean$Severity_binary)
+
+# Updated predictor list (all confirmed to exist in your data)
+predictors <- c(
+  "Light_conditions",
+  "Weather_conditions",
+  "Age_band_of_driver",
+  "Type_of_vehicle",
+  "Number_of_casualties",
+  "Service_year_of_vehicle"
+)
+
+# Convert categorical predictors to factors
+for (col in predictors){
+  Road_clean[[col]] <- as.factor(Road_clean[[col]])
+}
+
+# Build logistic regression formula
+formula <- as.formula(
+  paste("Severity_binary ~", paste(predictors, collapse=" + "))
+)
+
+# Fit model
+model_logit <- glm(formula, data = Road_clean, family = binomial)
+
+# Show summary output
+summary(model_logit)
